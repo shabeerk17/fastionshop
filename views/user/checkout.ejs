@@ -1,0 +1,493 @@
+<%- include("../../views/partials/user/navbar") %>
+
+
+<div
+  id="couponMarqueeContainer"
+  style="color: black; background-image: url('/images/cpnbg1.jpg'); background-size: cover; background-repeat: no-repeat; height: 50px;"
+>
+  <marquee behavior="scroll" direction="left" scrollamount="5" id="couponMarquee">
+  </marquee>
+</div>
+
+
+
+
+<div class="container my-5">
+  <h3 class="mb-4 text-center">Checkout</h3>
+  <form action="/placeOrder" method="POST" id="placeOrderForm">
+
+   <!-- Product Details Table -->
+<div class="card shadow-sm p-4 mb-4">
+  <h5 class="mb-3">Your Items</h5>
+  <div class="table-responsive">
+    <table class="table align-middle">
+      <thead>
+        <tr>
+          <th scope="col">Image</th>
+          <th scope="col">Product</th>
+          <th scope="col" class="text-end">Qty</th>
+          <th scope="col" class="text-end">Regular Price</th>
+          <th scope="col" class="text-end">Sale Price</th>
+          <th scope="col" class="text-end">Item Total</th>
+          <th scope="col" class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% cartItems.forEach(item => { %>
+          <tr>
+            <input type="hidden" name="selectedItemIds[]" value="<%= item._id %>" />
+            <td style="width: 120px;">
+              <img src="<%= item.productId.productImage[0] %>" alt="<%= item.productId.name %>" width="100" height="100" class="rounded shadow-sm">
+            </td>
+            <td>
+              <strong><%= item.productId.name %></strong><br>
+              <small>Brand: <%= item.productId.brandName %></small><br>
+              <small>Color: <%= item.productId.color %></small><br>
+              <small>Size: <%= item.variantId.size %></small>
+            </td>
+            <td class="text-end">
+              <%= item.quantity %>
+            </td>
+            <td class="text-end">
+              ₹<%= item.productId.regularPrice %>
+            </td>
+            <td class="text-end">
+              ₹<%= item.productId.salePrice %>
+            </td>
+            <td class="text-end">
+              ₹<%= item.productId.salePrice * item.quantity %>
+            </td>
+            <td class="text-end">
+              <button type="button" onclick="removeItem('<%= item._id %>')" class="btn btn-sm btn-outline-danger">Delete</button>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+
+
+    <div class="row">
+      <!-- Address Section -->
+      <div class="col-md-7">
+        <div class="card shadow-sm p-4 mb-4">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="mb-0">Shipping Address</h5>
+            <a href="/addAddress" class="btn btn-sm btn-outline-success">+ Add New Address</a>
+          </div>
+
+          <% if (addresses.length > 0) { %>
+            <% addresses.forEach(address => { %>
+              <div class="form-check border rounded p-3 mb-2">
+                <input 
+                  class="form-check-input" 
+                  type="radio" 
+                  name="selectedAddress" 
+                  value="<%= address._id %>" 
+                  id="address-<%= address._id %>" 
+                  <%= selectedAddress && address._id.toString() === selectedAddress._id.toString() ? 'checked' : '' %>
+                >
+                <label class="form-check-label ms-2" for="address-<%= address._id %>">
+                  <strong><%= address.name %></strong> | <%= address.addressType %><br>
+                  <%= address.houseNo %>, <%= address.city %>, <%= address.state %><br>
+                  PIN: <%= address.pinCode %> | Phone: <%= address.phone %>
+                </label>
+                <div class="m-3 text-end">
+                    <a href="/edit-address/<%= address._id %>" class="btn btn-sm btn-outline-danger"> Edit ADDRESS</a>
+                </div>
+              </div>
+              
+            <% }) %>
+          <% } else { %>
+            <p>No address found</p>
+          <% } %>
+        </div>
+
+        <!-- Payment -->
+        <div class="card shadow-sm p-4">
+          <h5 class="mb-3">Payment Method</h5>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="payment" id="cod" value="cod">
+            <label class="form-check-label" for="cod">Cash on Delivery (COD)</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="payment" id="razorpay" value="razorpay" >
+            <label class="form-check-label" for="razorpay">Online Payment</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="payment" id="wallet" value="wallet" >
+            <label class="form-check-label" for="wallet">wallet</label>
+          </div>
+          <input type="hidden" id="finalAmount" name="finalAmount" value="<%= finalAmount %>">
+          <input type="hidden" id="walletAmount" name="walletAmount" value="<%= user.wallet %>">
+        </div>
+      </div>
+      
+
+      <!-- Order Summary -->
+      <div class="col-md-5">
+        <div class="card shadow-sm p-4">
+          <h5 class="mb-3">Order Summary</h5>
+
+          <div class="d-flex justify-content-between">
+            <span>Subtotal (<%= cartItems.length %> items)</span>
+            <span>₹<%= totalAmount.toFixed(2) %></span>
+          </div>
+          <div class="d-flex justify-content-between">
+            <span>Shipping</span>
+            <span>₹<%= shippingCharge %></span>
+          </div>
+            <% if (appliedCoupon) { %>
+              <div class="d-flex justify-content-between">
+                <span>Coupon Discount (<%= appliedCoupon.code %>)</span>
+                <span class="text-success" id="discountAmount">- ₹<%= appliedCoupon.discount %></span>
+              </div>
+            <% } else { %>
+              <div class="d-flex justify-content-between">
+                <span>Coupon Discount</span>
+                <span class="text-success" id="discountAmount">- ₹0</span>
+              </div>
+            <% } %>
+          <div class="d-flex justify-content-between">
+            <span>Tax ( 3% )</span>
+            <span>₹<%= tax %></span>
+          </div>
+          <hr>
+          <div class="d-flex justify-content-between fw-bold">
+            <span>Total</span>
+            <span id="grandTotal" >₹<%= finalAmount.toFixed(2) %></span>
+          </div>
+
+          <input type="hidden" name="finalAmount" id="finalAmount" value="<%= finalAmount %>">
+          <button type="submit" class="btn btn-success w-100 mt-4 plceOrderBtn">Place Order</button>
+        </div>
+      </div>
+    </div>
+  </form>
+  <!-- Coupon Section -->
+ <div class="col-md-5 mt-5">
+<div class="card shadow-sm p-4 mb-4">
+  <h5 class="mb-3">Apply Coupon</h5>
+  <div class="input-group">
+    <input type="text" id="couponCode" class="form-control" placeholder="Enter coupon code"
+    <%= appliedCoupon ? 'value="'+ appliedCoupon.code+ '" disabled': '' %>>
+    <button type="button" class="btn btn-success" id="applyBtn" onclick="toggleCoupon()"><%= appliedCoupon ? 'Remove Coupon' : 'Apply' %></button>
+  </div>
+  <small id="couponMessage" class="mt-2 d-block"><% if(appliedCoupon){ %> Coupon "<%= appliedCoupon.code %>" applied! <% } %></small>
+</div>
+</div>
+</div>
+
+
+
+
+<%- include("../../views/partials/user/footer") %>
+  <!-- Bootstrap Bundle JS (includes Popper) -->
+   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.0/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+
+<script>
+   async function removeItem(itemId){
+    const confirmuser = confirm('Are you sure want to remove this item from the cart?')
+    if(!confirmuser){
+        return
+    }
+
+    try {
+        const response = await fetch(`/removeItem/${itemId}`, {
+            method: 'DELETE',
+        })
+
+        const result = await response.json()
+        if(response.ok && result.success){
+            Swal.fire({
+                icon: 'success',
+                title: 'Item removed',
+                text:'Item is removed from the cart',
+                timer: 1200,
+                showConfirmButton: false
+            })
+            .then(()=>{
+                location.reload()
+            })
+        }else{
+            Swal.fire({
+                icon: 'warning',
+                title: 'Oops!',
+                text: result.message || 'Something went wrong',
+                timer: 1200,
+                showConfirmButton: false
+            })
+        }
+    } catch (error) {
+        console.error('Error while removing item ', error)
+        Swal.fire({
+            icon: 'error',
+            title: 'Error',
+            text: error.message || 'Internal server error'
+        })
+    }
+  }
+</script>
+
+<script>
+  document.getElementById('placeOrderForm').addEventListener('submit', async function (e) {
+    e.preventDefault()
+  
+    const selectedAddress = document.querySelector('input[name="selectedAddress"]:checked');
+    if (!selectedAddress) {
+      return Swal.fire('Please select a shipping address', '', 'warning');
+      
+    }
+
+
+      const paymentMethod = document.querySelector('input[name="payment"]:checked')?.value
+      const finalAmount= parseFloat(document.getElementById('finalAmount').value)
+      const walletBalance = parseFloat(document.getElementById('walletAmount').value)
+      const codLimit = 5000 //limit for cod
+
+      if(!paymentMethod){
+        Swal.fire({
+          icon: 'warning',
+          title: 'Warning',
+          text: 'Please select payment Method'
+        })
+        return
+      }
+      if(paymentMethod === 'cod'){
+        if(finalAmount > codLimit){
+          Swal.fire({
+            icon: 'warning',
+            title: 'COD not available',
+            text: `COD is only available for orders under ${codLimit}`
+          })
+        }else{
+          //proceed with cod
+          document.querySelector('.btn-success').disabled = true
+          const result = await placeOrder('cod')
+          handleOrderResult(result)
+        }
+      }else if(paymentMethod === 'wallet'){
+        if(walletBalance < finalAmount){
+          Swal.fire({
+            icon: 'warning',
+            title: 'Insufficient wallet balance',
+            text: `You need atleast ${finalAmount} in your wallet`
+          })
+        }else{
+          //proceed with wallet payment
+          document.querySelector('.btn-success').disabled = true
+
+          const result = await placeOrder('wallet')
+          handleOrderResult(result)
+        }
+      }else if(paymentMethod === 'razorpay'){
+          try {
+            const amount = finalAmount
+
+            const res = await fetch(`/create-razorpay-order`,{
+              method: 'POST',
+              headers: {
+                'content-type': 'application/json'
+              },
+              body: JSON.stringify({ amount }) 
+            })
+
+            const result = await res.json()
+
+            const options = {
+              key: 'rzp_test_tMAWMle62gK3zO',
+              amount: result.amount.toString(),
+              currency: result.currency,
+              name: 'FASHION DRESS',
+              description: 'Online payment',
+              order_id: result.id,
+              handler: async function (response) {
+                const verifyRes = await fetch('/verify-payment',{
+                  method: 'POST',
+                  headers: {
+                    'content-type': 'application/json'
+                  },
+                  body: JSON.stringify({
+                    razorpay_order_id: response.razorpay_order_id,
+                    razorpay_payment_id: response.razorpay_payment_id,
+                    razorpay_signature: response.razorpay_signature
+                  })
+                })
+
+                const verifyResult = await verifyRes.json()
+                if(verifyResult.success){
+                  document.querySelector('.btn-success').disabled = true
+                  const result = await placeOrder('razorpay', response)
+                  handleOrderResult(result)
+                }else{
+                  Swal.fire('Payment verification failed', '', 'error')
+                }
+              },
+              theme: {
+                color: '#3399cc'
+              }
+            }
+
+            const rzp = new Razorpay(options)
+            
+
+            //razorpay payment failure handling
+            rzp.on('payment.failed', function (response){
+              console.error('Razorpay Payment Failed: ', response.error)
+
+              Swal.fire({
+                icon: 'error',
+                title: 'Payment Failed',
+                text: response.error.description || 'your payment could not be completed',
+                confirmButtonText: 'Retry Payment'
+              })
+              .then(()=>{
+                window.location.href = `/order-failed`
+              })
+            })
+
+            rzp.open()
+          } catch (error) {
+            console.error('Online payment error', error)
+            Swal.fire('Something went wrong with Razorpay.', '', 'error')
+          }
+      }
+    })
+
+
+
+  async function placeOrder(method, razorpayResponse = null) {
+    try {
+      const selectedAddress = document.querySelector('input[name="selectedAddress"]:checked')
+      const finalAmount = parseFloat(document.getElementById('finalAmount').value)
+      // Collect selected item IDs
+      const selectedItemInputs = document.querySelectorAll('input[name="selectedItemIds[]"]')
+      const selectedItemIds = Array.from(selectedItemInputs).map(input => input.value)
+
+      const body = {
+        payment: method,
+        selectedAddress: selectedAddress?.value,
+        finalAmount,
+        selectedItemIds
+      }
+
+      // Include Razorpay details if method is razorpay
+      if (method === 'razorpay' && razorpayResponse) {
+        body.razorpay_order_id = razorpayResponse.razorpay_order_id
+        body.razorpay_payment_id = razorpayResponse.razorpay_payment_id
+        body.razorpay_signature = razorpayResponse.razorpay_signature
+      }
+      const res = await fetch('/place-order', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify(body)
+      })
+      return await res.json() //{success: true, orderId: ....}
+    } catch (error) {
+      console.error('Error while placing order', error)
+      Swal.fire({
+        icon:'error',
+        title: 'Error',
+        text: error.message || 'Internal server errror1'
+      })
+    }
+  }
+
+
+  function handleOrderResult(result){
+    if(result.success){
+      window.location.href = `/order-confirmed/${result.orderId}`
+    }else{
+      Swal.fire({
+        icon: 'error',
+        title: 'Order Failed',
+        text: result.message || 'Something went wrong placing your order. Try again.',
+        confirmButtonText: 'Retry'
+      })
+      .then(()=>{
+        window.location.reload()
+      })
+        //   console.log('Error: ', result.message)
+        //  window.location.href = `/order-failed?message=${encodeURIComponent(result.message)}`
+     }
+  }
+</script>
+<script>
+  async function toggleCoupon(){
+    const codeInput = document.getElementById('couponCode')
+    const message = document.getElementById('couponMessage')
+    const applyBtn = document.getElementById('applyBtn')
+
+    if(applyBtn.innerText === 'Apply'){
+      const code = codeInput.value.trim()
+      if(!code) return message.innerText = 'Enter a coupon code'
+ 
+      console.log("Coupon code entered:", code)
+
+    
+      const response = await fetch('/apply-coupon', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({code})
+      })
+
+      const result = await response.json()
+
+      if(response.ok){
+        applyBtn.innerText = 'Remove Coupon'
+        codeInput.disabled = true
+        document.getElementById('discountAmount').innerText = `-₹${result.discount}`
+        document.getElementById('grandTotal').innerText = `₹${result.newTotal}`
+        document.getElementById('finalAmount').value = result.newTotal
+        message.innerText = `Coupon ${code.toUpperCase()} Applied`
+      }else{
+        message.innerText = result.message
+        message.classList.add('text-dange')
+      }
+      
+    }else{
+      await fetch('/cancel-coupon')
+      applyBtn.innerText = 'Apply'
+      codeInput.disabled = false
+      codeInput.value = ''
+      message.innerText = ''
+      document.getElementById('discountAmount').innerText = '-₹0'
+      const base = Number(<%= totalAmount %>) + Number(<%= shippingCharge %>) + Number(<%= tax %>);
+      document.getElementById('grandTotal').innerText = `₹${base}`
+      document.getElementById('finalAmount').value = base
+
+    }
+  }
+</script>
+<script>
+  fetch('/available-coupons')
+  .then(res => res.json())
+  .then(data => {
+    if(data.success && data.coupons.length > 0){
+      const marquee = document.getElementById('couponMarquee')
+      marquee.innerText = data.coupons.map(coupon =>{
+
+        const expiry = new Date(coupon.expiryDate)
+            .toLocaleDateString('en-GB')
+
+        const offer = coupon.type === 'percentage' ? `${coupon.value}% OFF` : `${coupon.value} OFF`
+        return `Use code ${coupon.code} for ${offer} for Minimum oreder ₹${coupon.minOrderAmount} valid till ${expiry}`
+      }).join("   |   ")
+    }else{
+      document.getElementById('couponMarquee').innerText = 'No active coupons available!!'
+    }
+  })
+  .catch(error =>{
+    console.error('Error fetching coupons:', error)
+    document.getElementById('couponMarquee').innerText = 'Unable to load Offers'
+  })
+</script>

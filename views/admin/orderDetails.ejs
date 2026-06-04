@@ -1,0 +1,232 @@
+<%- include('../../views/partials/admin/header') %>
+
+<div class="container mt-5">
+  <h2 class="mb-4">Order Details</h2>
+
+  <!-- Order Summary -->
+  <div class="card shadow-sm mb-4 p-4">
+    <h5>Order ID: #<%= order._id.toString().slice(-6) %></h5>
+    <p><strong>Date:</strong> <%= order.createdAt.toDateString() %></p>
+    <p><strong>Status:</strong> <%= order.status %></p>
+    <% if(order.status === 'Cancelled' || order.status === 'Return Request') { %>
+      <p><strong>Reason:</strong><%= order.cancelReason || order.orderItems.itemCancelReason %></p>
+    <% } %>
+   <% if (order.status === 'Return Request') { %>
+      <div class="d-flex gap-2 mt-3">
+        <button class="btn btn-outline-success" onclick="handleReturnAction('<%= order._id %>', 'approve')">Allow</button>
+        <button class="btn btn-outline-success" onclick="handleReturnAction('<%= order._id %>', 'reject')">Reject</button>
+      </div>
+   <% } %>
+
+
+  </div>
+
+  <!-- User Info -->
+  <div class="card shadow-sm mb-4 p-4">
+    <h5>Customer Info</h5>
+    <p><strong>Name:</strong> <%= order.userId.name %></p>
+    <p><strong>Email:</strong> <%= order.userId.email %></p>
+    <p><strong>Phone:</strong> <%= order.userId.phone || '-' %></p>
+  </div>
+
+  <!-- Shipping Address -->
+  <div class="card shadow-sm mb-4 p-4">
+    <h5>Shipping Address</h5>
+    <p>
+      <%= order.address.name %><br>
+      <%= order.address.houseNo %>, <%= order.address.city %>, <%= order.address.state %><br>
+      PIN: <%= order.address.pinCode %> | Phone: <%= order.address.phone %>
+    </p>
+  </div>
+
+  <!-- Items List -->
+  <div class="card shadow-sm mb-4 p-4">
+    <h5>Ordered Items</h5>
+    <table class="table table-bordered table-striped mt-3">
+      <thead class="table-dark">
+        <tr>
+          <th>Image</th>
+          <th>Product</th>
+          <th>Variant</th>
+          <th>Qty</th>
+          <th>Unit Price</th>
+          <th>Total</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% order.orderItems.forEach(item => { %>
+          <tr>
+            <td>
+              <img src="<%= item.product.productImage[0] %>" width="80" height="80" class="rounded shadow-sm" />
+            </td>
+            <td><%= item.product.name %></td>
+            <td><%= item.variant.size %></td>
+            <td><%= item.quantity %></td>
+            <td>₹<%= item.price %></td>
+            <td>₹<%= item.price * item.quantity %></td>
+            <td>
+                <% if(item.itemStatus === 'Cancelled' || item.itemStatus === 'Returned' || item.itemStatus === 'Delivered' || item.itemStatus === 'Rejected' || order.status === 'Return Request') { %>
+                  <%= item.itemStatus %>
+                <% }else if(item.itemStatus === 'Return Request' && !allReturnRequested) { %>
+                  <button class="btn btn-outline-success" onclick="handleItemReturnAction('<%= order._id %>','<%= item._id %>', 'approve')">Allow</button>
+                  <button class="btn btn-outline-danger" onclick="handleItemReturnAction('<%= order._id %>','<%= item._id %>', 'reject')">Reject</button>
+                <%} else {%>
+                  <label for="status" class="me-2 fw-bold">Change Status:</label>
+                  <select name="status" id="status-<%= item._id %>" class="form-select me-3" style="width: 150px;" >
+                    <option value="Pending" <%= item.itemStatus === 'Confirmed' ? 'selected' : '' %><%= item.itemStatus !== 'Confirmed' ? 'disabled' : '' %>>Pending</option>
+                    <option value="Delivered" <%= item.itemStatus === 'Delivered' ? 'selected' : '' %><%= item.itemStatus !== 'Confirmed' ? 'disabled' : '' %>>Delivered</option>
+                    <option value="Cancelled" <%= order.status === 'Cancelled' ? 'selected' : '' %><%= item.itemStatus === 'Cancelled' ? '' : '' %>>Cancelled</option>
+                    <option value="Returned" <%= order.status === 'Returned' ? 'selected' : '' %><%= item.itemStatus === 'Returned' ? '' : 'disabled' %>>Returned</option>
+                  </select>
+                  <button class="btn btn-outline-primary" onclick="updateStatus('<%= order._id %>', '<%= item._id %>')">Update</button>
+              <% } %>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Price Summary -->
+  <div class="card shadow-sm mb-5 p-4">
+    <h5>Price Breakdown</h5>
+    <div class="text-end">
+      <p>Subtotal: ₹<%= order.totalPrice %></p>
+      <p>Shipping: ₹<%= order.shippingCharge %></p>
+      <p>Tax: ₹<%= order.tax %></p>
+      <p>Discount: ₹<%= order.discount %></p>
+      <h5>Total: ₹<%= order.finalAmount %></h5>
+    </div>
+  </div>
+  <a href="/admin/download-invoice/<%= order._id %>" class="btn btn-outline-danger text-end">Download Invoice</a>
+</div>
+
+<%- include('../../views/partials/admin/footer') %>
+  <!-- Bootstrap Bundle JS (includes Popper) -->
+   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.0/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+  async function handleReturnAction(orderId, action) {
+    const url = action === 'approve' ? `/admin/approve-return/${orderId}` : `/admin/cancel-return/${orderId}`
+
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json'
+        },     
+      })
+
+      const result = await response.json()
+      if(response.ok){
+        Swal.fire({
+          icon: 'success',
+          title: action === 'approve' ? 'Return approved' : 'Return rejected',
+          ttext: result.message,
+          timer: 1200,
+          showConfirmButton: false
+        })
+        .then(()=>{
+          location.reload()
+        })
+      }else{
+        Swal.fire({
+          icon: 'warning',
+          title: 'Failed',
+          text: result.message || 'Something went wrong'
+        })
+      }
+    } catch (error) {
+      console.error('Return action error', error)
+      Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: 'An error occured while processing the request'
+      })
+    }
+  }
+</script>
+<script>
+  async function updateStatus(orderId, itemId) {
+    const status = document.getElementById(`status-${itemId}`).value.trim()
+    try {
+      const response = await fetch(`/admin/update-order-status/${orderId}/${itemId}`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({status})
+      })
+
+      const result = await response.json()
+       if(response.ok){
+        Swal.fire({
+          icon: 'success',
+          title: 'Updated',
+          text: result.message,
+          timer: 1200,
+          showConfirmButton: false
+        })
+        .then(()=>{
+          location.reload()
+        })
+      }else{
+        Swal.fire({
+          icon: 'warning',
+          title: 'Failed',
+          text: result.message || 'Something went wrong'
+        })
+      }     
+    } catch (error) {
+      console.error('Update action error', error)
+      Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: 'An error occured while updating the status'
+      })    
+    }
+  }
+</script>
+<script>
+  async function handleItemReturnAction(orderId,itemId, action) {
+    const url = action === 'approve' ? `/admin/approve-item-return/${orderId}/${itemId}` : `/admin/cancel-item-return/${orderId}/${itemId}`
+
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json'
+        },     
+      })
+
+      const result = await response.json()
+      if(response.ok){
+        Swal.fire({
+          icon: 'success',
+          title: action === 'approve' ? 'Return approved' : 'Return rejected',
+          text: result.message,
+          timer: 1200,
+          showConfirmButton: false
+        })
+        .then(()=>{
+          location.reload()
+        })
+      }else{
+        Swal.fire({
+          icon: 'warning',
+          title: 'Failed',
+          text: result.message || 'Something went wrong'
+        })
+      }
+    } catch (error) {
+      console.error('Return action error', error)
+      Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: 'An error occured while processing the request'
+      })
+    }
+  }
+</script>
